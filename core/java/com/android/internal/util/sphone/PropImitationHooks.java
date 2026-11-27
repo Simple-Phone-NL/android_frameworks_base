@@ -17,9 +17,12 @@
 
 package com.android.internal.util.sphone;
 
+import android.content.Context;
 import android.content.res.Resources;
 import android.os.Build;
 import android.os.SystemProperties;
+import android.provider.Settings;
+import android.text.TextUtils;
 import android.util.Log;
 
 import com.android.internal.R;
@@ -29,13 +32,20 @@ import java.lang.reflect.Field;
 /**
  * Presents a certified device profile to Google Play Services so that the
  * Play Integrity "basic" verdict is met, which several apps (e.g. WhatsApp)
- * now require before they allow sign-in. This only affects the GMS processes
- * that compute the integrity verdict; all other apps keep the real build
+ * now require before they allow sign-in. This only affects the GMS process
+ * that computes the integrity verdict; all other apps keep the real build
  * properties.
  *
- * The certified profile is read from the framework string-array resource
- * {@code config_certifiedBuildProperties}, so it can be refreshed per device
- * via an overlay without touching this class. Each entry is "KEY:VALUE".
+ * The active profile is resolved in this order:
+ *   1. {@link Settings.Global} key {@link #SETTING_CERTIFIED_PROPS} — a remote
+ *      override written by a privileged system app (SimpleConnect). This lets
+ *      the profile be refreshed over the air, without an OTA, when Google
+ *      blocks the shipped fingerprint.
+ *   2. The framework string-array resource {@code config_certifiedBuildProperties}
+ *      — the ship-time default, set per device via an overlay.
+ *
+ * Each entry is "KEY:VALUE" where KEY is a field of {@link Build} (or
+ * {@link Build.VERSION}). In the setting, entries are newline-separated.
  */
 public final class PropImitationHooks {
 
@@ -45,9 +55,12 @@ public final class PropImitationHooks {
     private static final String PACKAGE_GMS = "com.google.android.gms";
     private static final String PROCESS_GMS_UNSTABLE = PACKAGE_GMS + ".unstable";
 
+    /** Remote override, written by a privileged app holding WRITE_SECURE_SETTINGS. */
+    public static final String SETTING_CERTIFIED_PROPS = "sphone_certified_build_props";
+
     private static volatile String sProcessName;
 
-    public static void setProps(String packageName, String processName) {
+    public static void setProps(Context context, String packageName, String processName) {
         if (packageName == null || processName == null) {
             return;
         }
@@ -58,35 +71,52 @@ public final class PropImitationHooks {
             return;
         }
 
-        final String[] props;
-        try {
-            props = Resources.getSystem().getStringArray(R.array.config_certifiedBuildProperties);
-        } catch (Resources.NotFoundException e) {
-            Log.e(TAG, "config_certifiedBuildProperties not found", e);
-            return;
-        }
-        if (props == null || props.length == 0) {
+        final String[] entries = resolveProfile(context);
+        if (entries == null || entries.length == 0) {
             dlog("No certified build properties configured; skipping");
             return;
         }
 
         dlog("Spoofing certified build props for " + processName);
-        for (String entry : props) {
-            if (entry == null) {
+        for (String entry : entries) {
+            if (TextUtils.isEmpty(entry)) {
                 continue;
             }
             final int sep = entry.indexOf(':');
             if (sep <= 0 || sep >= entry.length() - 1) {
-                Log.w(TAG, "Ignoring malformed entry: " + entry);
+                Log.w(TAG, "Ignoring malformed entry");
                 continue;
             }
             setPropValue(entry.substring(0, sep).trim(), entry.substring(sep + 1).trim());
         }
     }
 
+    /** Remote override first, then the ship-time overlay default. */
+    private static String[] resolveProfile(Context context) {
+        if (context != null) {
+            try {
+                final String override = Settings.Global.getString(
+                        context.getContentResolver(), SETTING_CERTIFIED_PROPS);
+                if (!TextUtils.isEmpty(override)) {
+                    dlog("Using remote override from Settings.Global");
+                    return override.split("\\n");
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "Could not read remote override", e);
+            }
+        }
+        try {
+            dlog("Using overlay default");
+            return Resources.getSystem().getStringArray(R.array.config_certifiedBuildProperties);
+        } catch (Resources.NotFoundException e) {
+            Log.e(TAG, "config_certifiedBuildProperties not found", e);
+            return null;
+        }
+    }
+
     private static void setPropValue(String key, String value) {
         try {
-            dlog("Setting Build." + key + " to " + value);
+            dlog("Setting Build." + key);
             final Field field = getBuildField(key);
             if (field == null) {
                 return;
