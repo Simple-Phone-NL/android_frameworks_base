@@ -7284,4 +7284,10 @@
          features. Examples include the search functionality or the app
          predictor. -->
     <string name="config_systemVendorIntelligence" translatable="false"></string>
+
+    <!-- Certified build properties presented to Google Play Services so that
+         the Play Integrity basic verdict is met. Each entry is "KEY:VALUE"
+         where KEY is a field of android.os.Build (or Build.VERSION). Leave
+         empty to disable. Overridden per device via an overlay. -->
+    <string-array name="config_certifiedBuildProperties" translatable="false" />
 </resources>
