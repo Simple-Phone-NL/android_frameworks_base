@@ -5885,7 +5885,6 @@
   <java-symbol type="dimen" name="config_shapeCornerRadiusLarge"/>
   <java-symbol type="dimen" name="config_shapeCornerRadiusXlarge"/>
 
-  <java-symbol type="array" name="config_certifiedBuildProperties"/>
 
 
 </resources>

@@ -1353,8 +1353,6 @@ public class Instrumentation {
     public Application newApplication(ClassLoader cl, String className, Context context)
             throws InstantiationException, IllegalAccessException,
             ClassNotFoundException {
-        com.android.internal.util.sphone.PropImitationHooks.setProps(
-                context, context.getPackageName(), Application.getProcessName());
         Application app = getFactory(context.getPackageName())
                 .instantiateApplication(cl, className);
         app.attach(context);
