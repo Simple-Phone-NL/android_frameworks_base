@@ -344,6 +344,13 @@ public class NotificationInterruptStateProviderImpl implements NotificationInter
                     suppressedByDND);
         }
 
+        // sphone: For incoming calls always launch the full-screen call UI (answer/decline),
+        // also while the device is in use. A heads-up notification is too easy to miss.
+        if (Notification.CATEGORY_CALL.equals(sbn.getNotification().category)) {
+            return getDecisionGivenSuppression(FullScreenIntentDecision.FSI_INCOMING_CALL,
+                    suppressedByDND);
+        }
+
         // If the notification should HUN, then we don't need FSI
         // Because this is not the heads-up decision-making point, and checking whether it would
         // HUN, don't log this specific check.

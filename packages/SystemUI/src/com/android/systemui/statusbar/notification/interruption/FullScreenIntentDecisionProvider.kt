@@ -16,6 +16,7 @@
 
 package com.android.systemui.statusbar.notification.interruption
 
+import android.app.Notification.CATEGORY_CALL
 import android.app.NotificationManager.IMPORTANCE_HIGH
 import android.os.PowerManager
 import com.android.internal.logging.UiEventLogger.UiEventEnum
@@ -25,6 +26,7 @@ import com.android.systemui.statusbar.notification.collection.NotificationEntry
 import com.android.systemui.statusbar.notification.interruption.FullScreenIntentDecisionProvider.DecisionImpl.FSI_DEVICE_DREAMING
 import com.android.systemui.statusbar.notification.interruption.FullScreenIntentDecisionProvider.DecisionImpl.FSI_DEVICE_NOT_INTERACTIVE
 import com.android.systemui.statusbar.notification.interruption.FullScreenIntentDecisionProvider.DecisionImpl.FSI_DEVICE_NOT_PROVISIONED
+import com.android.systemui.statusbar.notification.interruption.FullScreenIntentDecisionProvider.DecisionImpl.FSI_INCOMING_CALL
 import com.android.systemui.statusbar.notification.interruption.FullScreenIntentDecisionProvider.DecisionImpl.FSI_KEYGUARD_OCCLUDED
 import com.android.systemui.statusbar.notification.interruption.FullScreenIntentDecisionProvider.DecisionImpl.FSI_KEYGUARD_SHOWING
 import com.android.systemui.statusbar.notification.interruption.FullScreenIntentDecisionProvider.DecisionImpl.FSI_LOCKED_SHADE
@@ -100,6 +102,7 @@ class FullScreenIntentDecisionProvider(
         FSI_DEVICE_NOT_INTERACTIVE(true, "device is not interactive"),
         FSI_DEVICE_DREAMING(true, "device is dreaming"),
         FSI_KEYGUARD_SHOWING(true, "keyguard is showing"),
+        FSI_INCOMING_CALL(true, "incoming call"),
         NO_FSI_EXPECTED_TO_HUN(false, "expected to heads-up instead"),
         FSI_KEYGUARD_OCCLUDED(true, "keyguard is occluded"),
         FSI_LOCKED_SHADE(true, "locked shade"),
@@ -181,6 +184,12 @@ class FullScreenIntentDecisionProvider(
 
         if (statusBarStateController.state == KEYGUARD) {
             return FSI_KEYGUARD_SHOWING
+        }
+
+        // sphone: For incoming calls always launch the full-screen call UI (answer/decline),
+        // also while the device is in use. A heads-up notification is too easy to miss.
+        if (notification.category == CATEGORY_CALL) {
+            return FSI_INCOMING_CALL
         }
 
         if (couldHeadsUp) {
