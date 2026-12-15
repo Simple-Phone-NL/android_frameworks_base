@@ -2069,7 +2069,6 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                 mContext.getContentResolver(), Settings.Global.DEVICE_PROVISIONED, 0) != 0;
     }
 
-    @Override
     /*
      * Simple Phone: holding Volume Up for HARDWARE_TEST_HOLD_MS while setup is not
      * complete opens the hidden hardware test (SimpleHardwareTest), so a phone can be
@@ -2103,6 +2102,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         }
     }
 
+    @Override
     public boolean isUserSetupComplete() {
         boolean isSetupComplete = Settings.Secure.getIntForUser(mContext.getContentResolver(),
                 Settings.Secure.USER_SETUP_COMPLETE, 0, UserHandle.USER_CURRENT) != 0;
