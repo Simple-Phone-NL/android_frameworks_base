@@ -2070,6 +2070,39 @@ public class PhoneWindowManager implements WindowManagerPolicy {
     }
 
     @Override
+    /*
+     * Simple Phone: holding Volume Up for HARDWARE_TEST_HOLD_MS while setup is not
+     * complete opens the hidden hardware test (SimpleHardwareTest), so a phone can be
+     * checked from the very first setup screen. Volume Up alone, because both volume
+     * keys together are the accessibility (TalkBack) shortcut during setup; any other
+     * volume key, or letting go, cancels.
+     */
+    private static final long HARDWARE_TEST_HOLD_MS = 10_000;
+    private static final String HARDWARE_TEST_ACTION = "com.simplephone.hardwaretest.START";
+    private static final String HARDWARE_TEST_PACKAGE = "com.simplephone.hardwaretest";
+    private final Runnable mLaunchHardwareTest = this::launchHardwareTest;
+
+    private void handleHardwareTestKey(int keyCode, boolean down) {
+        mHandler.removeCallbacks(mLaunchHardwareTest);
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP && down && !isUserSetupComplete()) {
+            mHandler.postDelayed(mLaunchHardwareTest, HARDWARE_TEST_HOLD_MS);
+        }
+    }
+
+    private void launchHardwareTest() {
+        if (isUserSetupComplete()) {
+            return;
+        }
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, "Volume Up - Hardware test");
+        try {
+            mContext.startActivityAsUser(new Intent(HARDWARE_TEST_ACTION)
+                    .setPackage(HARDWARE_TEST_PACKAGE)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), UserHandle.CURRENT);
+        } catch (ActivityNotFoundException e) {
+            Slog.w(TAG, "Hardware test is not installed", e);
+        }
+    }
+
     public boolean isUserSetupComplete() {
         boolean isSetupComplete = Settings.Secure.getIntForUser(mContext.getContentResolver(),
                 Settings.Secure.USER_SETUP_COMPLETE, 0, UserHandle.USER_CURRENT) != 0;
@@ -5976,6 +6009,8 @@ public class PhoneWindowManager implements WindowManagerPolicy {
             case KeyEvent.KEYCODE_VOLUME_DOWN:
             case KeyEvent.KEYCODE_VOLUME_UP:
             case KeyEvent.KEYCODE_VOLUME_MUTE: {
+                handleHardwareTestKey(keyCode, down);
+
                 // Eat all down & up keys when using volume wake.
                 // This disables volume control, music control, and "beep" on key up.
                 if (isWakeKey && mWakeOnVolumeKeyPress) {
